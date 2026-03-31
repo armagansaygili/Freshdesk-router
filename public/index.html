@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Temsilci Yönetimi</title>
+<style>
+  body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 20px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+  th, td { padding: 10px; border: 1px solid #ddd; text-align: left; }
+  input { padding: 8px; margin-right: 8px; }
+  button { padding: 8px 14px; cursor: pointer; }
+  .del { background: #e74c3c; color: white; border: none; border-radius: 4px; }
+  .toggle { background: #3498db; color: white; border: none; border-radius: 4px; }
+  .badge { padding: 3px 8px; border-radius: 10px; font-size: 12px; }
+  .active { background: #2ecc71; color: white; }
+  .passive { background: #aaa; color: white; }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  a.btn { padding: 8px 16px; background: #3498db; color: white;
+          border-radius: 6px; text-decoration: none; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h2>Temsilci Yönetimi</h2>
+  <a class="btn" href="/report.html">📊 Rapor</a>
+</div>
+
+<div>
+  <input id="agentId" placeholder="Freshdesk Agent ID" type="number">
+  <input id="agentName" placeholder="Ad Soyad">
+  <button onclick="addAgent()">Ekle</button>
+</div>
+
+<table>
+  <thead><tr><th>ID</th><th>Ad</th><th>Durum</th><th>İşlem</th></tr></thead>
+  <tbody id="list"></tbody>
+</table>
+
+<script>
+async function load() {
+  const res = await fetch('/agents');
+  const data = await res.json();
+  document.getElementById('list').innerHTML = data.agents.map(a => `
+    <tr>
+      <td>${a.id}</td>
+      <td>${a.name}</td>
+      <td><span class="badge ${a.active ? 'active' : 'passive'}">${a.active ? 'Aktif' : 'Pasif'}</span></td>
+      <td>
+        <button class="toggle" onclick="toggle(${a.id}, ${a.active})">
+          ${a.active ? 'Pasife Al' : 'Aktif Et'}
+        </button>
+        <button class="del" onclick="remove(${a.id})">Sil</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function addAgent() {
+  const id = Number(document.getElementById('agentId').value);
+  const name = document.getElementById('agentName').value.trim();
+  if (!id || !name) return alert('ID ve isim zorunlu');
+  await fetch('/agents', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ id, name, active: true }) });
+  document.getElementById('agentId').value = '';
+  document.getElementById('agentName').value = '';
+  load();
+}
+
+async function toggle(id, current) {
+  await fetch(`/agents/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ active: !current }) });
+  load();
+}
+
+async function remove(id) {
+  if (!confirm('Silinsin mi?')) return;
+  await fetch(`/agents/${id}`, { method: 'DELETE' });
+  load();
+}
+
+load();
+</script>
+</body>
+</html>

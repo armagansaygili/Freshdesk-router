@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Anket Raporu</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  body { font-family: sans-serif; max-width: 960px; margin: 40px auto; padding: 0 20px; }
+  h2, h3 { color: #333; }
+  a { color: #3498db; text-decoration: none; }
+  .cards { display: flex; gap: 16px; margin: 20px 0; flex-wrap: wrap; }
+  .card { flex: 1; min-width: 120px; background: #f9f9f9; border-radius: 10px;
+          padding: 20px; text-align: center; }
+  .card h3 { margin: 0; font-size: 28px; color: #333; }
+  .card p { margin: 5px 0 0; color: #888; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+  th, td { padding: 10px; border: 1px solid #ddd; text-align: left; }
+  th { background: #f0f0f0; }
+  tr:hover { background: #fafafa; }
+  canvas { margin: 30px 0; }
+</style>
+</head>
+<body>
+<h2>📊 Anket Raporu</h2>
+<a href="/">← Temsilci Yönetimi</a>
+
+<div class="cards">
+  <div class="card"><h3 id="total">-</h3><p>Toplam Gönderilen</p></div>
+  <div class="card"><h3 id="answered">-</h3><p>Yanıtlanan</p></div>
+  <div class="card"><h3 id="good">-</h3><p>😊 İyi</p></div>
+  <div class="card"><h3 id="ok">-</h3><p>😐 Orta</p></div>
+  <div class="card"><h3 id="bad">-</h3><p>😞 Kötü</p></div>
+</div>
+
+<canvas id="trendChart" height="80"></canvas>
+
+<h3>Temsilci Bazında</h3>
+<table>
+  <thead>
+    <tr><th>Temsilci</th><th>😊 İyi</th><th>😐 Orta</th><th>😞 Kötü</th><th>Toplam</th></tr>
+  </thead>
+  <tbody id="agentTable"></tbody>
+</table>
+
+<h3 style="margin-top:40px">Tüm Yanıtlar</h3>
+<table>
+  <thead>
+    <tr><th>Ticket</th><th>Konu</th><th>Müşteri</th><th>Temsilci</th><th>Puan</th><th>Yorum</th><th>Tarih</th></tr>
+  </thead>
+  <tbody id="detailTable"></tbody>
+</table>
+
+<script>
+const emoji = { good: '😊', ok: '😐', bad: '😞' };
+
+async function load() {
+  const [reportRes, surveysRes] = await Promise.all([
+    fetch('/report-data'),
+    fetch('/surveys-data')
+  ]);
+  const d = await reportRes.json();
+  const surveys = await surveysRes.json();
+
+  document.getElementById('total').textContent = d.total;
+  document.getElementById('answered').textContent = d.answered;
+  document.getElementById('good').textContent = d.scores.good;
+  document.getElementById('ok').textContent = d.scores.ok;
+  document.getElementById('bad').textContent = d.scores.bad;
+
+  document.getElementById('agentTable').innerHTML = Object.entries(d.agents)
+    .sort((a, b) => b[1].total - a[1].total)
+    .map(([name, s]) => `
+      <tr>
+        <td>${name}</td><td>${s.good}</td><td>${s.ok}</td><td>${s.bad}</td><td>${s.total}</td>
+      </tr>
+    `).join('');
+
+  document.getElementById('detailTable').innerHTML = surveys
+    .filter(s => s.score)
+    .sort((a, b) => new Date(b.answeredAt) - new Date(a.answeredAt))
+    .map(s => `
+      <tr>
+        <td>#${s.ticketId}</td>
+        <td>${s.ticketSubject || '-'}</td>
+        <td>${s.customerName || s.customerEmail}</td>
+        <td>${s.agentName}</td>
+        <td>${emoji[s.score]}</td>
+        <td>${s.comment || '-'}</td>
+        <td>${s.answeredAt?.split('T')[0]}</td>
+      </tr>
+    `).join('');
+
+  const labels = Object.keys(d.trend);
+  new Chart(document.getElementById('trendChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: '😊 İyi',  data: labels.map(l => d.trend[l].good), backgroundColor: '#2ecc71' },
+        { label: '😐 Orta', data: labels.map(l => d.trend[l].ok),  backgroundColor: '#f39c12' },
+        { label: '😞 Kötü', data: labels.map(l => d.trend[l].bad),  backgroundColor: '#e74c3c' },
+      ]
+    },
+    options: {
+      plugins: { title: { display: true, text: 'Son 7 Gün Trend' } },
+      scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } }
+    }
+  });
+}
+
+load();
+</script>
+</body>
+</html>

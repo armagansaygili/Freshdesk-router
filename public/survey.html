@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Anket</title>
+<style>
+  body { font-family: sans-serif; display: flex; align-items: center;
+         justify-content: center; min-height: 100vh; margin: 0; background: #f5f5f5; }
+  .box { background: white; padding: 40px; border-radius: 12px; text-align: center;
+         box-shadow: 0 2px 12px rgba(0,0,0,0.1); max-width: 420px; width: 100%; }
+  h2 { color: #333; }
+  p { color: #666; }
+  .emoji { font-size: 48px; margin: 10px 0; }
+  textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px;
+             font-size: 14px; resize: vertical; box-sizing: border-box; margin: 10px 0; }
+  button { background: #3498db; color: white; border: none; padding: 12px 30px;
+           border-radius: 8px; font-size: 15px; cursor: pointer; width: 100%; }
+  button:hover { background: #2980b9; }
+</style>
+</head>
+<body>
+<div class="box"><div id="msg"></div></div>
+<script>
+const p = new URLSearchParams(location.search);
+const el = document.getElementById('msg');
+const scoreEmoji = { good: '😊', ok: '😐', bad: '😞' };
+const scoreLabel = { good: 'İyi', ok: 'Orta', bad: 'Kötü' };
+
+if (p.get('success')) {
+  el.innerHTML = '<div class="emoji">🎉</div><h2>Teşekkürler!</h2><p>Görüşünüz kaydedildi.</p>';
+} else if (p.get('error') == 2) {
+  el.innerHTML = '<h2>Zaten Yanıtlandı</h2><p>Bu anketi daha önce yanıtladınız.</p>';
+} else if (p.get('error')) {
+  el.innerHTML = '<h2>Geçersiz Bağlantı</h2><p>Bu anket bağlantısı geçersiz.</p>';
+} else if (p.get('token') && p.get('score')) {
+  const score = p.get('score');
+  el.innerHTML = `
+    <div class="emoji">${scoreEmoji[score]}</div>
+    <h2>${scoreLabel[score]} seçtiniz</h2>
+    <p>İsterseniz bir yorum ekleyebilirsiniz:</p>
+    <form method="POST" action="/survey">
+      <input type="hidden" name="token" value="${p.get('token')}">
+      <input type="hidden" name="score" value="${score}">
+      <textarea name="comment" rows="4" placeholder="Yorumunuz (isteğe bağlı)..."></textarea>
+      <button type="submit">Gönder</button>
+    </form>
+  `;
+} else {
+  el.innerHTML = '<h2>Geçersiz Bağlantı</h2>';
+}
+</script>
+</body>
+</html>
